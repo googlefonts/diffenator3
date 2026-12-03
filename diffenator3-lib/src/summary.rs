@@ -261,7 +261,10 @@ fn glyph_name(names: &skrifa::GlyphNames, gid: GlyphId) -> String {
         .unwrap_or_else(|| format!("gid{}", gid.to_u32()))
 }
 
-fn identical_glyph_label(names: &skrifa::GlyphNames, glyph: &crate::staticdiff::GlyphReport) -> String {
+fn identical_glyph_label(
+    names: &skrifa::GlyphNames,
+    glyph: &crate::staticdiff::GlyphReport,
+) -> String {
     let name = names.get(glyph.gid).map(|name| name.to_string());
     let character = glyph
         .codepoint
@@ -282,7 +285,11 @@ fn join_glyph_labels(items: &[String], max: usize) -> String {
     if items.len() <= max {
         items.join(" ")
     } else {
-        format!("{} (and {} more)", items[..max].join(" "), items.len() - max)
+        format!(
+            "{} (and {} more)",
+            items[..max].join(" "),
+            items.len() - max
+        )
     }
 }
 
@@ -377,7 +384,10 @@ mod tests {
             .find(|(codepoint, _)| *codepoint == u32::from('.'))
             .expect("test font should encode period");
         let names = fontref.glyph_names();
-        assert_eq!(names.get(gid).map(|name| name.to_string()).as_deref(), Some("period"));
+        assert_eq!(
+            names.get(gid).map(|name| name.to_string()).as_deref(),
+            Some("period")
+        );
 
         let signature = crate::staticdiff::DifferenceSignature {
             unchanged_count: 1,
@@ -390,8 +400,9 @@ mod tests {
         };
         let summary = summarize(&signature, &font);
 
-        assert!(summary.points.iter().any(|point| {
-            point == "1 glyphs are identical everywhere: period (.)."
-        }));
+        assert!(summary
+            .points
+            .iter()
+            .any(|point| { point == "1 glyphs are identical everywhere: period (.)." }));
     }
 }
