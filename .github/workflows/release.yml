@@ -29,19 +29,18 @@ jobs:
             archive: diffenator3-i686-pc-windows-msvc.zip
     runs-on: ${{ matrix.platform.os }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
           architecture: ${{ matrix.platform.python-architecture }}
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: x86_64-apple-darwin,aarch64-apple-darwin
 
       - name: Install protoc for google-fonts-languages
-        uses: arduino/setup-protoc@v3
+        uses: arduino/setup-protoc@c65c819552d16ad3c9b72d9dfd5ba5237b9c906b # v3
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -55,14 +54,14 @@ jobs:
 
       - name: Build wheel (macOS universal2) and sdist
         if: matrix.platform.target == 'x86_64-apple-darwin'
-        uses: PyO3/maturin-action@v1
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1
         with:
           target: universal2-apple-darwin
           args: --release -o dist --sdist
 
       - name: Build wheel (without sdist)
         if: matrix.platform.target != 'x86_64-apple-darwin'
-        uses: PyO3/maturin-action@v1
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1
         with:
           target: ${{matrix.platform.target}}
           args: --release -o dist
@@ -106,13 +105,13 @@ jobs:
           cd -
 
       - name: Upload wheel artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: wheels-${{ matrix.platform.target }}
           path: dist
 
       - name: Upload binary artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: binaries-${{ matrix.platform.target }}
           path: |
@@ -135,10 +134,9 @@ jobs:
     container:
       image: docker://ghcr.io/rust-cross/rust-musl-cross:${{ matrix.platform.image_tag }}
     steps:
-      - uses: actions/checkout@v3
-
+      - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3
       - name: Build Wheels
-        uses: PyO3/maturin-action@main
+        uses: PyO3/maturin-action@0f6cc64e4c64b2415bb8b61bf881f0fe9cc916fa # main
         with:
           target: ${{ matrix.platform.target }}
           manylinux: ${{ matrix.platform.compatibility }}
@@ -156,13 +154,13 @@ jobs:
         run: tar czvf target/release/diffenator3-${{ matrix.platform.target }}.tar.gz -C target/${{ matrix.platform.target }}/release diffenator3 diff3proof
 
       - name: Upload wheel artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: wheels-${{ matrix.platform.target }}
           path: dist
 
       - name: Upload binary artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: binaries-${{ matrix.platform.target }}
           path: target/release/diffenator3-${{ matrix.platform.target }}.tar.gz
@@ -173,18 +171,63 @@ jobs:
     needs: [build, build_linux]
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       id-token: write
 
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: wheels-*
           merge-multiple: true
           path: dist
 
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
-          skip-existing: true
+          python-version: "3.x"
+      - name: Install twine
+        run: python3 -m pip install --upgrade pip twine
+      - name: Authenticate to Google Cloud (OSS Exit Gate WIF)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: 'projects/305452601764/locations/global/workloadIdentityPools/builders/providers/github'
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Clean up stale releases from staging repo
+        run: |
+          set -euo pipefail
+          packages=$(gcloud artifacts packages list \
+            --project="oss-exit-gate-prod" \
+            --location="us" \
+            --repository="diffenator3--pypi" \
+            --format="value(name)" 2>/dev/null || true)
+          for pkg in ${packages}; do
+            gcloud artifacts packages delete "${pkg}" \
+              --project="oss-exit-gate-prod" \
+              --location="us" \
+              --repository="diffenator3--pypi" \
+              --quiet || true
+          done
+      - name: Stage package in OSS Exit Gate Artifact Registry and trigger release
+        env:
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          set +x
+          TOKEN="$(gcloud auth print-access-token)"
+          echo "::add-mask::${TOKEN}"
+          TWINE_USERNAME="oauth2accesstoken" TWINE_PASSWORD="${TOKEN}" \
+            python3 -m twine upload \
+              --repository-url https://us-python.pkg.dev/oss-exit-gate-prod/diffenator3--pypi/ \
+              --non-interactive \
+              --skip-existing \
+              dist/*
+          unset TOKEN
+          printf '{"publish_all": true}\n' > manifest.json
+          unset CLOUDSDK_CORE_PROJECT
+          gcloud storage cp manifest.json \
+            "gs://oss-exit-gate-prod-projects-bucket/diffenator3/pypi/manifests/manifest-${RUN_ID}-${RUN_ATTEMPT}.json"
 
   release-github:
     permissions:
@@ -194,12 +237,12 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [build, build_linux]
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: binaries-*
           merge-multiple: true
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: wheels-*
           merge-multiple: true
@@ -231,7 +274,7 @@ jobs:
           echo "release_title=${TAG_NAME#v}" >> "$GITHUB_OUTPUT"
 
       - name: Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           name: ${{ steps.before_release.outputs.release_title }}
           files: |
