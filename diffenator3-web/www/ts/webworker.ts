@@ -122,6 +122,7 @@ async function init() {
           self.postMessage({
             type: "words",
             words: JSON.parse(words)["words"],
+            saturated: !!JSON.parse(words)["saturated"],
             token,
           });
         },
@@ -147,6 +148,7 @@ async function init() {
         } else if (obj["kind"] == "words") {
           self.postMessage({
             type: "diff_words",
+            saturated: !!obj["saturated"],
             locations: obj["locations"] as LocationResult[],
           });
         }

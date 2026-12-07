@@ -1,25 +1,25 @@
 const diffWorker = new Worker(new URL("./webworker", import.meta.url));
 
 import {
-  cmapDiff,
   setupAnimation,
-  diffTables,
-  diffKerns,
-  diffFeatures,
-  diffLanguages,
-  diffSignificantTables,
   renderGlyphs,
   renderWords,
   setVariationStyle,
   locationLabel,
-  diffSignatureSummary,
+  TabView,
+  fontTabs,
+  userDefinedSection,
+  type TabSpec,
 } from "./shared";
 
 import type {
   AxesMessage,
   ReceivedMessage,
   CmapDiff,
+  Diff,
   Difference,
+  LanguageDiff,
+  SignatureSummary,
   GlyphDiff,
   Location,
   LocationResult,
@@ -97,6 +97,7 @@ class Diffenator {
   private autoWords = new Map<string, Record<string, Difference[]>>();
   private autoGlyphsArrived = false;
   private autoWordsArrived = false;
+  private autoWordsSaturated = false;
   private selectedLocation: string | null = null;
 
   // Non-auto mode is on-demand: glyph/word responses carry a token that is
@@ -110,7 +111,17 @@ class Diffenator {
   private axesReady = false;
   private autoReady = false;
 
+  // Font-level data, rendered lazily by the font tabs once selected.
+  private tabView!: TabView;
+  private summary: SignatureSummary | undefined;
+  private tables: Record<string, Diff> | undefined;
+  private kerns: Record<string, Diff> | undefined;
+  private cmapDiffData: CmapDiff | undefined;
+  private languages: Record<string, LanguageDiff> | undefined;
+  private locationTabs: { label: string; location: string }[] = [];
+
   constructor() {
+    this.tabView = new TabView($("#locationnav"), $("#tabcontent"));
     this.beforeFont = null;
     this.afterFont = null;
     this.customWords = [];
@@ -261,7 +272,7 @@ class Diffenator {
 
   onAxisInput() {
     this.applySliderVariation();
-    if (this.autoMode) return;
+    if (this.autoMode || !this.locationTabActive) return;
     if (this.glyphTimer) clearTimeout(this.glyphTimer);
     this.glyphTimer = window.setTimeout(() => {
       this.glyphTimer = undefined;
@@ -270,7 +281,7 @@ class Diffenator {
   }
 
   onAxisChange() {
-    if (this.autoMode) return;
+    if (this.autoMode || !this.locationTabActive) return;
     if (this.glyphTimer) {
       clearTimeout(this.glyphTimer);
       this.glyphTimer = undefined;
@@ -304,7 +315,7 @@ class Diffenator {
 
   requestDiffAll() {
     this.resetAutoState();
-    this.showMainLoading("Analysing designspace...");
+    this.populateLocationNav([]);
     diffWorker.postMessage({
       command: "diff_all",
       beforeFont: this.beforeFont,
@@ -345,23 +356,53 @@ class Diffenator {
 
   // ---- Location nav -------------------------------------------------------
 
-  populateLocationNav(items: { label: string; location: string }[]) {
-    $("#locationnav").empty();
-    for (let item of items) {
-      let pill = $(`<li class="nav-item">
-        <a class="nav-link text-secondary" href="#" data-location="${encodeURIComponent(
-          item.location,
-        )}">${item.label.replaceAll(",", ",\u200b")}</a>
-      </li>`);
-      $("#locationnav").append(pill);
-    }
-    $("#locationnav li a").on("click", (e) => {
-      e.preventDefault();
-      let loc = decodeURIComponent(
-        $(e.currentTarget).data("location") as string,
-      );
-      this.selectLocation(loc);
+  /** Is a location tab (as opposed to a font-level tab) currently showing? */
+  private get locationTabActive(): boolean {
+    return !!this.tabView.active?.id.startsWith("loc:");
+  }
+
+  private locationTabSpec(
+    item: { label: string; location: string },
+    first: boolean,
+  ): TabSpec {
+    return {
+      id: `loc:${item.location}`,
+      label: item.label,
+      separatorBefore: first,
+      render: (where) => {
+        // The skeleton under #main is rebuilt for every (re-)selection.
+        this.lastSetupLocation = null;
+        where.append('<div id="main"></div>');
+        where.append(userDefinedSection());
+        this.showLocation(item.location);
+      },
+    };
+  }
+
+  /** Rebuild the whole tab list: font-level tabs, then location tabs. */
+  private updateTabs() {
+    let tabs = fontTabs({
+      summary: this.summary,
+      tables: this.tables,
+      cmap_diff: this.cmapDiffData,
+      languages: this.languages,
+      kerns: this.kerns,
     });
+    this.locationTabs.forEach((item, i) =>
+      tabs.push(this.locationTabSpec(item, i === 0)),
+    );
+    this.tabView.setTabs(tabs);
+  }
+
+  /** Re-render the active tab if it is a font-level one (its data changed). */
+  private fontDataChanged() {
+    this.updateTabs();
+    if (!this.locationTabActive) this.tabView.refresh();
+  }
+
+  populateLocationNav(items: { label: string; location: string }[]) {
+    this.locationTabs = items;
+    this.updateTabs();
   }
 
   /** Non-auto mode: the location nav lists the font's named instances. */
@@ -386,14 +427,12 @@ class Diffenator {
     );
   }
 
-  activateNavPill(loc: string) {
-    $("#locationnav li a").removeClass("active");
-    $(`#locationnav li a[data-location="${encodeURIComponent(loc)}"]`).addClass(
-      "active",
-    );
+  selectLocation(loc: string) {
+    this.tabView.select(`loc:${loc}`);
   }
 
-  selectLocation(loc: string) {
+  /** Draw the selected location's diff into the freshly created #main. */
+  private showLocation(loc: string) {
     if (this.autoMode) {
       this.renderAutoLocation(loc);
     } else {
@@ -404,7 +443,6 @@ class Diffenator {
   /** Auto mode: render a location from whatever glyph/word data has arrived. */
   private renderAutoLocation(loc: string) {
     this.selectedLocation = loc;
-    this.activateNavPill(loc);
     let entry = this.autoLocations.find((l) => l.location === loc);
     let coords = entry?.coords ?? {};
     setVariationStyle(coords);
@@ -423,7 +461,7 @@ class Diffenator {
       );
     }
     if (this.autoWordsArrived) {
-      renderWords(this.autoWords.get(loc), wordsDiv);
+      renderWords(this.autoWords.get(loc), wordsDiv, this.autoWordsSaturated);
     } else {
       wordsDiv.append(
         `<h3 class="border-top pt-2 border-dark-subtle">Modified Words</h3>
@@ -435,17 +473,9 @@ class Diffenator {
 
   /** Re-render the selected auto location when a glyph/word batch arrives. */
   private refreshAutoView() {
-    if (this.autoMode && this.selectedLocation) {
+    if (this.autoMode && this.selectedLocation && this.locationTabActive) {
       this.renderAutoLocation(this.selectedLocation);
     }
-  }
-
-  /** Show a small loading indicator in the main area. */
-  private showMainLoading(text = "Loading...") {
-    $("#main").empty();
-    $("#main").append(
-      `<div class="diff-spinner"><p>${text}</p><div class="spinner-border" role="status"></div></div>`,
-    );
   }
 
   /** Clear the accumulated auto-mode streaming state before a fresh diff_all. */
@@ -455,6 +485,7 @@ class Diffenator {
     this.autoWords.clear();
     this.autoGlyphsArrived = false;
     this.autoWordsArrived = false;
+    this.autoWordsSaturated = false;
     this.selectedLocation = null;
   }
 
@@ -475,15 +506,12 @@ class Diffenator {
     let filtered = this.autoLocations.filter((l) => keep.has(l.location));
     if (filtered.length === 0) return;
     this.autoLocations = filtered;
+    let wasShowingLocation = this.locationTabActive;
     this.populateLocationNav(
       filtered.map((l) => ({ label: l.location, location: l.location })),
     );
-    if (this.selectedLocation) {
-      if (filtered.some((l) => l.location === this.selectedLocation)) {
-        this.activateNavPill(this.selectedLocation);
-      } else {
-        this.selectLocation(filtered[0]!.location);
-      }
+    if (wasShowingLocation && !this.locationTabActive) {
+      this.selectLocation(filtered[0]!.location);
     }
   }
 
@@ -518,6 +546,7 @@ class Diffenator {
   }
 
   requestGlyphs() {
+    if (!this.locationTabActive) return;
     const loc = this.variationLocation();
     const token = this.beginLocation(loc);
     diffWorker.postMessage({
@@ -530,6 +559,7 @@ class Diffenator {
   }
 
   requestWords() {
+    if (!this.locationTabActive) return;
     const loc = this.variationLocation();
     const token = this.beginLocation(loc);
     diffWorker.postMessage({
@@ -562,16 +592,11 @@ class Diffenator {
       if (message.auto) $("#axes").addClass("disabled");
       this.maybeInit();
     } else if (message.type == "diff_summary") {
-      diffSignatureSummary(message.summary, $("#signaturesummary"));
+      this.summary = message.summary;
+      this.fontDataChanged();
     } else if (message.type == "diff_locations") {
       this.autoLocations = message.locations;
       this.seedAutoNav();
-      if (this.autoLocations.length > 0) {
-        this.selectLocation(this.autoLocations[0]!.location);
-      } else {
-        $("#main").empty();
-        $("#main").append(`<h2 class="mt-2">No differences found</h2>`);
-      }
     } else if (message.type == "diff_glyphs") {
       this.autoGlyphsArrived = true;
       for (let entry of message.locations) {
@@ -581,47 +606,45 @@ class Diffenator {
       if (this.autoWordsArrived) this.filterAutoNav();
     } else if (message.type == "diff_words") {
       this.autoWordsArrived = true;
+      this.autoWordsSaturated = message.saturated;
       for (let entry of message.locations) {
         this.autoWords.set(entry.location, entry.words ?? {});
       }
       this.refreshAutoView();
       if (this.autoGlyphsArrived) this.filterAutoNav();
     } else if (message.type == "tables") {
-      diffTables(message);
-      diffFeatures(message);
+      this.tables = message.tables;
       // @ts-ignore
       window["tables"] = message;
-      diffSignificantTables(message);
+      this.fontDataChanged();
     } else if (message.type == "kerns") {
-      diffKerns(message);
+      this.kerns = message.kerns;
+      this.fontDataChanged();
     } else if (message.type == "cmap_diff") {
-      this.renderCmapDiff(message.cmap_diff);
+      this.cmapDiffData = message.cmap_diff;
+      this.fontDataChanged();
     } else if (message.type == "languages") {
-      diffLanguages(message.languages);
+      this.languages = message.languages;
+      this.fontDataChanged();
     } else if (message.type == "modified_glyphs") {
       if (message.token !== this.diffToken) return;
       renderGlyphs(message.modified_glyphs, $("#mainglyphs"));
       $('[data-bs-toggle="tooltip"]').tooltip();
     } else if (message.type == "words") {
       if (message.token !== this.diffToken) return;
-      renderWords(message.words, $("#mainwords"));
+      renderWords(message.words, $("#mainwords"), message.saturated);
       $('[data-bs-toggle="tooltip"]').tooltip();
     } else {
       console.log("Unknown message", message);
     }
   }
 
-  renderCmapDiff(cmap_diff: CmapDiff) {
-    $("#cmapdiff").empty();
-    cmapDiff(cmap_diff);
-    $('[data-bs-toggle="tooltip"]').tooltip();
-  }
-
   letsDoThis() {
     $("#startModal").hide();
-    // No full-screen spinner: show the results page immediately with a small
-    // loading indicator; the per-section spinners take over as data arrives.
-    this.showMainLoading("Loading...");
+    // Tabs appear as each piece of data arrives.
+    $("#tabcontent").html(
+      '<div class="diff-spinner"><p>Loading...</p><div class="spinner-border" role="status"></div></div>',
+    );
     for (let command of [
       "axes",
       "tables",

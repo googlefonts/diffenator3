@@ -1,59 +1,49 @@
-import type { LocationResult, Report } from "./types";
+import type { Diff, LocationResult, Report } from "./types";
 import {
-  renderTableDiff,
-  renderLocationDiff,
-  setVariationStyle,
+  TabView,
+  fontTabs,
   locationLabel,
-  cmapDiff,
-  diffTables,
-  diffFeatures,
-  diffSignificantTables,
+  renderLocationDiff,
   setupAnimation,
-  diffLanguages,
+  setVariationStyle,
+  userDefinedSection,
+  type TabSpec,
 } from "./shared";
 
 declare var report: Report;
 
-function buildLocation_statichtml(loc: LocationResult) {
-  setVariationStyle(loc.coords);
-  $("#title").html(`<h2 class="mt-2">${locationLabel(loc.coords)}</h2>`);
-  renderLocationDiff(loc, $("#main"));
-  $('[data-toggle="tooltip"]').tooltip();
+function locationTab(loc: LocationResult, index: number): TabSpec {
+  return {
+    id: `loc:${index}`,
+    label: loc.location,
+    separatorBefore: index === 0,
+    render: (where) => {
+      setVariationStyle(loc.coords);
+      where.append(`<h2 class="mt-2">${locationLabel(loc.coords)}</h2>`);
+      let main = $('<div id="main"></div>');
+      where.append(main);
+      renderLocationDiff(loc, main);
+      where.append(userDefinedSection());
+      $('[data-toggle="tooltip"]').tooltip();
+    },
+  };
 }
 
 $(function () {
-  if (report["tables"]) {
-    diffTables(report);
-    diffSignificantTables(report);
-    diffFeatures(report);
-  }
-  if (report["languages"]) {
-    diffLanguages(report["languages"]);
-  }
-  cmapDiff(report.cmap_diff);
-  $('[data-toggle="tooltip"]').tooltip();
   if (!report["locations"] && !report["cmap_diff"] && !report["tables"]) {
-    $("#title").html("<h3>No differences found</h3>");
+    $("#tabcontent").html("<h3>No differences found</h3>");
     return;
   }
-
-  if (report["locations"]) {
-    for (var [index, loc] of report["locations"].entries()) {
-      var loc_nav = $(`<li class="nav-item">
-		<a class="nav-link text-secondary" href="#" data-index="${index}">${loc.location.replaceAll(
-      ",",
-      ",\u200b",
-    )}</a>
-	</li>`);
-      $("#locationnav").append(loc_nav);
-    }
-    $("#locationnav li a").on("click", function (e) {
-      $("#locationnav li a").removeClass("active");
-      $(this).addClass("active");
-      buildLocation_statichtml(report.locations![$(this).data("index")]!);
-    });
-    $("#locationnav li a").eq(0).click();
+  let tabs = fontTabs({
+    summary: report.signature_summary,
+    tables: report.tables as Record<string, Diff> | undefined,
+    cmap_diff: report.cmap_diff,
+    languages: report.languages,
+  });
+  for (let [index, loc] of (report.locations ?? []).entries()) {
+    tabs.push(locationTab(loc, index));
   }
+  new TabView($("#locationnav"), $("#tabcontent")).setTabs(tabs);
 
   (document.styleSheets[0]!.cssRules[0]! as CSSStyleRule).style.setProperty(
     "src",

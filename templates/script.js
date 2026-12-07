@@ -10,6 +10,7 @@
 
 __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   TabView: () => (/* binding */ TabView),
 /* harmony export */   addAGlyph: () => (/* binding */ addAGlyph),
 /* harmony export */   addAWord: () => (/* binding */ addAWord),
 /* harmony export */   cmapDiff: () => (/* binding */ cmapDiff),
@@ -19,13 +20,21 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */   diffSignatureSummary: () => (/* binding */ diffSignatureSummary),
 /* harmony export */   diffSignificantTables: () => (/* binding */ diffSignificantTables),
 /* harmony export */   diffTables: () => (/* binding */ diffTables),
+/* harmony export */   fontTabs: () => (/* binding */ fontTabs),
+/* harmony export */   hasKernChanges: () => (/* binding */ hasKernChanges),
+/* harmony export */   hasLanguageChanges: () => (/* binding */ hasLanguageChanges),
 /* harmony export */   locationLabel: () => (/* binding */ locationLabel),
 /* harmony export */   renderGlyphs: () => (/* binding */ renderGlyphs),
+/* harmony export */   renderKernsTab: () => (/* binding */ renderKernsTab),
+/* harmony export */   renderLanguagesTab: () => (/* binding */ renderLanguagesTab),
 /* harmony export */   renderLocationDiff: () => (/* binding */ renderLocationDiff),
+/* harmony export */   renderSummaryTab: () => (/* binding */ renderSummaryTab),
 /* harmony export */   renderTableDiff: () => (/* binding */ renderTableDiff),
+/* harmony export */   renderTablesTab: () => (/* binding */ renderTablesTab),
 /* harmony export */   renderWords: () => (/* binding */ renderWords),
 /* harmony export */   setVariationStyle: () => (/* binding */ setVariationStyle),
-/* harmony export */   setupAnimation: () => (/* binding */ setupAnimation)
+/* harmony export */   setupAnimation: () => (/* binding */ setupAnimation),
+/* harmony export */   userDefinedSection: () => (/* binding */ userDefinedSection)
 /* harmony export */ });
 /* harmony import */ var _types__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./types */ "./ts/types.ts");
 
@@ -494,13 +503,16 @@ function renderGlyphs(glyphs, where) {
  * Render word diffs (grouped by script) into `where`. Clears `where` first.
  * Shows "No changes" when there is nothing to show.
  */
-function renderWords(words, where) {
+function renderWords(words, where, saturated = false) {
     where.empty();
     if (!words || Object.keys(words).length == 0) {
         where.append(`<p>No changes to words</p>`);
         return;
     }
     where.append(`<h3 class="border-top pt-2 border-dark-subtle">Modified Words</h3>`);
+    if (saturated) {
+        where.append(`<div class="alert alert-warning">Word differences were capped to save processing time; there may be more differences than are shown here.</div>`);
+    }
     for (let [script, diffs] of Object.entries(words)) {
         where.append($(`<h6>${script}</h6>`));
         let place = $('<div class="wordgrid"/>');
@@ -545,6 +557,143 @@ function diffSignatureSummary(summary, where) {
         }
         where.append(ul);
     }
+}
+/**
+ * Vertical tab list whose panel is rendered only while selected: switching
+ * tabs empties the panel, so only one tab's DOM exists at a time.
+ */
+class TabView {
+    nav;
+    content;
+    tabs = [];
+    activeId = null;
+    constructor(nav, content) {
+        this.nav = nav;
+        this.content = content;
+    }
+    get active() {
+        return this.tabs.find((t) => t.id === this.activeId);
+    }
+    /** Replace the tab list. The active tab stays active (without being re-rendered) if it still exists. */
+    setTabs(tabs) {
+        this.tabs = tabs;
+        this.nav.empty();
+        for (let tab of tabs) {
+            if (tab.separatorBefore) {
+                this.nav.append('<li class="nav-item"><hr class="my-1"></li>');
+            }
+            let link = $('<a class="nav-link text-secondary" href="#"></a>');
+            link.text(tab.label.replaceAll(",", ",\u200b"));
+            link.on("click", (e) => {
+                e.preventDefault();
+                this.select(tab.id);
+            });
+            link.toggleClass("active", tab.id === this.activeId);
+            link.attr("data-tab", tab.id);
+            this.nav.append($('<li class="nav-item"></li>').append(link));
+        }
+        if (!this.active) {
+            this.activeId = null;
+            this.content.empty();
+            if (tabs.length > 0)
+                this.select(tabs[0].id);
+        }
+    }
+    select(id) {
+        let tab = this.tabs.find((t) => t.id === id);
+        if (!tab)
+            return;
+        this.activeId = id;
+        this.nav
+            .find("a.nav-link")
+            .each((_, el) => {
+            $(el).toggleClass("active", $(el).attr("data-tab") === id);
+        });
+        this.content.empty();
+        tab.render(this.content);
+    }
+    /** Re-render the active tab from scratch (e.g. because its data changed). */
+    refresh() {
+        if (this.activeId !== null)
+            this.select(this.activeId);
+    }
+}
+/** The editable sample-text box shown beneath each location's diff. */
+function userDefinedSection() {
+    return $(`<div id="userdefined">
+    <h4>User defined sample text</h4>
+    <div contenteditable="true" class="font-before cell-word">
+      You can type your own text here to see it previewed in the fonts.
+    </div>
+    <div style="clear: both"></div>
+  </div>`);
+}
+function hasLanguageChanges(languages) {
+    return Object.values(languages ?? {}).some((d) => d.score_a !== d.score_b || d.level_a !== d.level_b);
+}
+function hasKernChanges(kerns) {
+    return !!kerns && Object.keys(kerns).length > 0;
+}
+/** Font-level summary: difference summary, significant table changes, added/removed glyphs. */
+function renderSummaryTab(where, data) {
+    where.append('<div id="signaturesummary"></div>');
+    where.append('<div id="diffsignificanttables"></div>');
+    where.append('<div id="cmapdiff"></div>');
+    diffSignatureSummary(data.summary, $("#signaturesummary"));
+    if (data.tables)
+        diffSignificantTables({ tables: data.tables });
+    cmapDiff(data.cmap_diff);
+}
+function renderLanguagesTab(where, languages) {
+    where.append('<div id="difflanguages"></div>');
+    diffLanguages(languages);
+}
+function renderKernsTab(where, kerns) {
+    where.append('<div id="diffkerns"></div>');
+    diffKerns({ kerns });
+}
+/** Low-level table diff, preceded by the feature summary. */
+function renderTablesTab(where, tables) {
+    where.append('<div id="difffeatures"></div>');
+    where.append('<div id="difftable"></div>');
+    diffFeatures({ tables });
+    diffTables({ tables });
+}
+/** Tabs for font-level information, in display order; absent data gets no tab. */
+function fontTabs(data) {
+    let tabs = [
+        {
+            id: "summary",
+            label: "Summary",
+            render: (w) => {
+                renderSummaryTab(w, data);
+                $('[data-toggle="tooltip"]').tooltip();
+                $('[data-bs-toggle="tooltip"]').tooltip();
+            },
+        },
+    ];
+    if (hasLanguageChanges(data.languages)) {
+        tabs.push({
+            id: "languages",
+            label: "Languages",
+            render: (w) => renderLanguagesTab(w, data.languages),
+        });
+    }
+    if (hasKernChanges(data.kerns)) {
+        tabs.push({
+            id: "kerns",
+            label: "Kerns",
+            render: (w) => renderKernsTab(w, data.kerns),
+        });
+    }
+    if (data.tables && Object.keys(data.tables).length > 0) {
+        tabs.push({
+            id: "tables",
+            label: "Tables",
+            render: (w) => renderTablesTab(w, data.tables),
+        });
+    }
+    return tabs;
 }
 
 
@@ -663,41 +812,37 @@ let __webpack_exports__ = {};
 __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _shared__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./shared */ "./ts/shared.ts");
 
-function buildLocation_statichtml(loc) {
-    (0,_shared__WEBPACK_IMPORTED_MODULE_0__.setVariationStyle)(loc.coords);
-    $("#title").html(`<h2 class="mt-2">${(0,_shared__WEBPACK_IMPORTED_MODULE_0__.locationLabel)(loc.coords)}</h2>`);
-    (0,_shared__WEBPACK_IMPORTED_MODULE_0__.renderLocationDiff)(loc, $("#main"));
-    $('[data-toggle="tooltip"]').tooltip();
+function locationTab(loc, index) {
+    return {
+        id: `loc:${index}`,
+        label: loc.location,
+        separatorBefore: index === 0,
+        render: (where) => {
+            (0,_shared__WEBPACK_IMPORTED_MODULE_0__.setVariationStyle)(loc.coords);
+            where.append(`<h2 class="mt-2">${(0,_shared__WEBPACK_IMPORTED_MODULE_0__.locationLabel)(loc.coords)}</h2>`);
+            let main = $('<div id="main"></div>');
+            where.append(main);
+            (0,_shared__WEBPACK_IMPORTED_MODULE_0__.renderLocationDiff)(loc, main);
+            where.append((0,_shared__WEBPACK_IMPORTED_MODULE_0__.userDefinedSection)());
+            $('[data-toggle="tooltip"]').tooltip();
+        },
+    };
 }
 $(function () {
-    if (report["tables"]) {
-        (0,_shared__WEBPACK_IMPORTED_MODULE_0__.diffTables)(report);
-        (0,_shared__WEBPACK_IMPORTED_MODULE_0__.diffSignificantTables)(report);
-        (0,_shared__WEBPACK_IMPORTED_MODULE_0__.diffFeatures)(report);
-    }
-    if (report["languages"]) {
-        (0,_shared__WEBPACK_IMPORTED_MODULE_0__.diffLanguages)(report["languages"]);
-    }
-    ;(0,_shared__WEBPACK_IMPORTED_MODULE_0__.cmapDiff)(report.cmap_diff);
-    $('[data-toggle="tooltip"]').tooltip();
     if (!report["locations"] && !report["cmap_diff"] && !report["tables"]) {
-        $("#title").html("<h3>No differences found</h3>");
+        $("#tabcontent").html("<h3>No differences found</h3>");
         return;
     }
-    if (report["locations"]) {
-        for (var [index, loc] of report["locations"].entries()) {
-            var loc_nav = $(`<li class="nav-item">
-		<a class="nav-link text-secondary" href="#" data-index="${index}">${loc.location.replaceAll(",", ",\u200b")}</a>
-	</li>`);
-            $("#locationnav").append(loc_nav);
-        }
-        $("#locationnav li a").on("click", function (e) {
-            $("#locationnav li a").removeClass("active");
-            $(this).addClass("active");
-            buildLocation_statichtml(report.locations[$(this).data("index")]);
-        });
-        $("#locationnav li a").eq(0).click();
+    let tabs = (0,_shared__WEBPACK_IMPORTED_MODULE_0__.fontTabs)({
+        summary: report.signature_summary,
+        tables: report.tables,
+        cmap_diff: report.cmap_diff,
+        languages: report.languages,
+    });
+    for (let [index, loc] of (report.locations ?? []).entries()) {
+        tabs.push(locationTab(loc, index));
     }
+    new _shared__WEBPACK_IMPORTED_MODULE_0__.TabView($("#locationnav"), $("#tabcontent")).setTabs(tabs);
     document.styleSheets[0].cssRules[0].style.setProperty("src", "url({{ old_filename }})");
     document.styleSheets[0].cssRules[1].style.setProperty("src", "url({{ new_filename }})");
     (0,_shared__WEBPACK_IMPORTED_MODULE_0__.setupAnimation)();

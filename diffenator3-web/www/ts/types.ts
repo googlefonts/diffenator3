@@ -47,7 +47,12 @@ export type AxesMessage = {
   instances: InstancePosition[];
 };
 
-type WordDiffMessage = { type: "words"; words: WordDiffs; token: number };
+type WordDiffMessage = {
+  type: "words";
+  words: WordDiffs;
+  saturated: boolean;
+  token: number;
+};
 type CmapDiffMessage = {
   type: "cmap_diff";
   cmap_diff: CmapDiff;
@@ -79,6 +84,8 @@ export type DiffGlyphsMessage = {
 };
 export type DiffWordsMessage = {
   type: "diff_words";
+  /** True when the word diff hit its cap, so more differences may exist. */
+  saturated: boolean;
   locations: LocationResult[];
 };
 /** Auto mode: the human-readable difference summary, posted back first. */

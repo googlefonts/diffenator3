@@ -206,34 +206,13 @@ dependencies = [
 
 [[package]]
 name = "brotli"
-version = "6.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "74f7971dbd9326d58187408ab83117d8ac1bb9c17b085fdacd1cf2f598719b6b"
-dependencies = [
- "alloc-no-stdlib",
- "alloc-stdlib",
- "brotli-decompressor 4.0.3",
-]
-
-[[package]]
-name = "brotli"
 version = "8.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bd8b9603c7aa97359dbd97ecf258968c95f3adddd6db2f7e7a5bef101c84560"
 dependencies = [
  "alloc-no-stdlib",
  "alloc-stdlib",
- "brotli-decompressor 5.0.0",
-]
-
-[[package]]
-name = "brotli-decompressor"
-version = "4.0.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a334ef7c9e23abf0ce748e8cd309037da93e606ad52eb372e4ce327a0dcfbdfd"
-dependencies = [
- "alloc-no-stdlib",
- "alloc-stdlib",
+ "brotli-decompressor",
 ]
 
 [[package]]
@@ -608,7 +587,6 @@ version = "1.1.4"
 dependencies = [
  "ab_glyph",
  "ab_glyph_rasterizer",
- "brotli 6.0.0",
  "cfg-if",
  "fontdrasil 0.4.0",
  "harfrust",
@@ -616,7 +594,6 @@ dependencies = [
  "image",
  "indexmap 1.9.3",
  "indicatif",
- "lazy_static",
  "log",
  "rayon",
  "read-fonts 0.35.0",
@@ -628,7 +605,6 @@ dependencies = [
  "tera",
  "thread_local",
  "tiny-skia",
- "ttj",
  "typescript-type-def",
  "ucd",
  "unicode_names2",
@@ -2201,8 +2177,8 @@ version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "14cf674b3ecce3b6175889ea044f1d8145cdd7b01b5927695a1f4af82f9de2aa"
 dependencies = [
- "brotli 8.0.2",
- "brotli-decompressor 5.0.0",
+ "brotli",
+ "brotli-decompressor",
  "heck",
  "log",
  "minreq",
@@ -2220,8 +2196,8 @@ version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1665ec7209dffcfa6778d4513ff18decc04e89a70b465541a31a2499d5786d7"
 dependencies = [
- "brotli 8.0.2",
- "brotli-decompressor 5.0.0",
+ "brotli",
+ "brotli-decompressor",
  "log",
  "minreq",
  "rayon",
