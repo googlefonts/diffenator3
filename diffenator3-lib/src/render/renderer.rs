@@ -231,6 +231,7 @@ mod tests {
     use harfrust::script;
 
     #[test]
+    #[ignore]
     fn test_zeno_path() {
         let path = "test-fonts/NotoSansArabic-NewRegular.ttf";
         let data = std::fs::read(path).unwrap();

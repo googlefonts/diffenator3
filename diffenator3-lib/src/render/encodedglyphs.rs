@@ -1,17 +1,9 @@
 /// Find and represent differences between encoded glyphs in the fonts.
 use std::fmt::Display;
 
-use super::{DEFAULT_GLYPHS_FONT_SIZE, DEFAULT_GLYPHS_THRESHOLD};
+use crate::dfont::DFont;
 pub use crate::structs::{CmapDiff, EncodedGlyph};
-use crate::{
-    dfont::DFont,
-    render::{diff_many_words, GlyphDiff},
-    staticdiff::DifferenceSignature,
-};
-use fontdrasil::coords::UserLocation;
 pub use harfrust::Direction;
-use read_fonts::ReadError;
-use static_lang_word_lists::WordList;
 
 impl From<char> for EncodedGlyph {
     fn from(c: char) -> Self {
@@ -58,37 +50,4 @@ impl CmapDiff {
             new: cmap_b.difference(cmap_a).map(|&x| x.into()).collect(),
         }
     }
-}
-
-/// Render the encoded glyphs common to both fonts, and return any differences
-pub fn modified_encoded_glyphs(
-    font_a: &DFont,
-    font_b: &DFont,
-    location: Option<&UserLocation>,
-    signature: Option<&DifferenceSignature>,
-    threshold: Option<usize>,
-) -> Result<Vec<GlyphDiff>, ReadError> {
-    let cmap_a = &font_a.codepoints;
-    let cmap_b = &font_b.codepoints;
-    let same_glyphs = cmap_a.intersection(cmap_b);
-    let word_list: Vec<String> = same_glyphs
-        .filter_map(|i| char::from_u32(*i))
-        .map(|c| c.to_string())
-        .collect();
-    let wl = WordList::define("Encoded glyphs", word_list);
-    let mut result: Vec<GlyphDiff> = diff_many_words(
-        font_a,
-        font_b,
-        DEFAULT_GLYPHS_FONT_SIZE,
-        &wl,
-        signature,
-        threshold.unwrap_or(DEFAULT_GLYPHS_THRESHOLD),
-        location,
-        true, // We care about overlaps
-    )?
-    .into_iter()
-    .map(|x| x.into())
-    .collect();
-    result.sort_by_key(|x| -(x.differing_pixels as i32));
-    Ok(result)
 }

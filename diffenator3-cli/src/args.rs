@@ -96,6 +96,9 @@ pub struct Cli {
     /// Threshold for showing word differences
     #[clap(long = "words-threshold", help_heading = Some("Tolerances"))]
     pub words_threshold: Option<usize>,
+    /// Maximum number of word differences to report before giving up
+    #[clap(long = "limit", help_heading = Some("Tolerances"))]
+    pub limit: Option<usize>,
 
     /// The first font file to compare
     pub font1: PathBuf,

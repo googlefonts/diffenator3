@@ -16,10 +16,7 @@ use clap::Parser;
 use diffenator3_lib::{
     dfont::{parse_location, DFont},
     html::template_engine,
-    render::{
-        encodedglyphs::{modified_encoded_glyphs, CmapDiff},
-        test_font_words,
-    },
+    render::{encodedglyphs::CmapDiff, RenderComparison},
     staticdiff::compute_signature,
     summary::summarize,
     WordList,
@@ -104,15 +101,18 @@ fn main() {
 
     let mut location_result_map: HashMap<String, LocationResult> = HashMap::new();
 
+    let render_comparison = RenderComparison::new(
+        &font_a,
+        &font_b,
+        Some(&signature),
+        location.as_ref(),
+        cli.words_threshold,
+    );
+
     if cli.glyphs {
-        let glyphs = modified_encoded_glyphs(
-            &font_a,
-            &font_b,
-            location.as_ref(),
-            Some(&signature),
-            cli.glyphs_threshold,
-        )
-        .expect("Error diffing glyphs");
+        let glyphs = render_comparison
+            .test_glyphs()
+            .expect("Error diffing glyphs");
         // Break out by location and add to locationresults
         for glyph in glyphs {
             let location_key = glyph.location.clone();
@@ -126,14 +126,7 @@ fn main() {
         }
     }
     if cli.words {
-        let words = test_font_words(
-            &font_a,
-            &font_b,
-            Some(&signature),
-            &custom_wordlist_inputs,
-            location.as_ref(),
-            cli.words_threshold,
-        );
+        let words = render_comparison.test_words(&custom_wordlist_inputs, cli.limit);
         // Insert into location map, don't break glyphs!
         for (wordlist_name, word_diffs) in words.into_iter() {
             for diff in word_diffs.into_iter() {
