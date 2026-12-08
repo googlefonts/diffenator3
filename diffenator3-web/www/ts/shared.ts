@@ -86,7 +86,7 @@ function addAGlyph(
     pixeldiff_title += "Overlaps differ";
   }
   where.append(`
-        <div class="cell-glyph font-before">
+        <div class="cell-glyph ${activeFontClass()}">
         <div data-bs-toggle="tooltip" data-bs-html="true" title="${pixeldiff_title}"> ${glyph.string}
         <div class="codepoint" data-bs-toggle="tooltip" data-bs-html="true" title="${title}">
         ${cp}
@@ -100,7 +100,7 @@ function addAWord(diff: Difference, where: JQuery<HTMLElement>) {
     diff.buffer_b = diff.buffer_a;
   }
   where.append(`
-		<div class="cell-word font-before">
+		<div class="cell-word ${activeFontClass()}">
 		<span data-toggle="tooltip" data-html="true" data-title="Before: <pre>${diff.buffer_a}</pre>After: <pre>${diff.buffer_b}</pre><br>difference: ${diff.differing_pixels} pixels">
 		${diff.word}
 		</span>
@@ -475,31 +475,66 @@ function cmapDiff(cmap_diff: CmapDiff | undefined) {
   }
 }
 
-function setupAnimation() {
-  $("#fonttoggle").click(function () {
-    if ($(this).text() == "Before") {
-      $(this).text("After");
-      $(".font-before").removeClass("font-before").addClass("font-after");
-    } else {
-      $(this).text("Before");
-      $(".font-after").removeClass("font-after").addClass("font-before");
-    }
-  });
+type FontState = "before" | "after";
 
-  let animationHandle: number;
+let currentFontState: FontState = "before";
+
+function activeFontClass(): "font-before" | "font-after" {
+  return currentFontState === "after" ? "font-after" : "font-before";
+}
+
+function setupAnimation() {
+  function setFontState(state: FontState) {
+    currentFontState = state;
+    if (state === "after") {
+      $(".font-before")
+        .not("#fontbefore h2, #fontafter h2")
+        .removeClass("font-before")
+        .addClass("font-after");
+    } else {
+      $(".font-after")
+        .not("#fontbefore h2, #fontafter h2")
+        .removeClass("font-after")
+        .addClass("font-before");
+    }
+    $("#fonttoggle .font-toggle-option").each(function () {
+      const isActive = $(this).data("font-state") === state;
+      $(this)
+        .toggleClass("is-active", isActive)
+        .attr("aria-pressed", String(isActive));
+    });
+  }
+
+  function toggleFontState() {
+    setFontState(currentFontState === "before" ? "after" : "before");
+  }
+
+  $("#fonttoggle .font-toggle-option")
+    .off("click")
+    .on("click", function () {
+      const targetState = $(this).data("font-state");
+      if (targetState === "before" || targetState === "after") {
+        setFontState(targetState);
+      }
+    });
+
+  let animationHandle: ReturnType<typeof setTimeout> | null = null;
   function animate() {
-    $("#fonttoggle").click();
+    toggleFontState();
     animationHandle = setTimeout(animate, 1000);
   }
-  $("#fontanimate").click(function () {
-    if ($(this).text() == "Animate") {
-      $(this).text("Stop");
-      animate();
-    } else {
-      $(this).text("Animate");
-      clearTimeout(animationHandle);
-    }
-  });
+  $("#fontanimate")
+    .off("click")
+    .on("click", function () {
+      if (animationHandle === null) {
+        $(this).text("Stop");
+        animate();
+      } else {
+        $(this).text("Animate");
+        clearTimeout(animationHandle);
+        animationHandle = null;
+      }
+    });
 }
 
 /**
@@ -708,7 +743,7 @@ export class TabView {
 export function userDefinedSection(): JQuery<HTMLElement> {
   return $(`<div id="userdefined">
     <h4>User defined sample text</h4>
-    <div contenteditable="true" class="font-before cell-word">
+    <div contenteditable="true" class="${activeFontClass()} cell-word">
       You can type your own text here to see it previewed in the fonts.
     </div>
     <div style="clear: both"></div>

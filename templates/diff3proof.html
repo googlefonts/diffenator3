@@ -63,7 +63,10 @@
   <body>
     <div id="ui-nav">
       {% if old_filename | replace(from="old-", to="") != new_filename | replace(from="new-", to="") %}
-      <div class="ui-nav-item" id="fonttoggle">Old</div>
+      <div class="font-toggle" id="fonttoggle" role="group" aria-label="Font version">
+        <button type="button" class="font-toggle-option is-active" data-font-state="before" aria-pressed="true">Before</button>
+        <button type="button" class="font-toggle-option" data-font-state="after" aria-pressed="false">After</button>
+      </div>
       <div class="ui-nav-item" id="fontanimate">Animate</div>
       {% endif %}
       <div id="axes"></div>
