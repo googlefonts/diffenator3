@@ -127,8 +127,30 @@
 
       <div id="controlpanel">
         <div class="control-actions">
-          <div class="ui-nav-item" id="fonttoggle">Before</div>
-          <div class="ui-nav-item" id="fontanimate">Animate!</div>
+          <div
+            class="font-toggle"
+            id="fonttoggle"
+            role="group"
+            aria-label="Font version"
+          >
+            <button
+              type="button"
+              class="font-toggle-option is-active"
+              data-font-state="before"
+              aria-pressed="true"
+            >
+              Before
+            </button>
+            <button
+              type="button"
+              class="font-toggle-option"
+              data-font-state="after"
+              aria-pressed="false"
+            >
+              After
+            </button>
+          </div>
+          <div class="ui-nav-item" id="fontanimate">Animate</div>
         </div>
         <h6 class="panel-title mt-2">Variation</h6>
         <div id="axes"></div>

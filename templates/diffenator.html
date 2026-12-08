@@ -51,7 +51,10 @@
 
   <body>
     <div id="ui-nav">
-      <div class="ui-nav-item" id="fonttoggle">Old</div>
+      <div class="font-toggle" id="fonttoggle" role="group" aria-label="Font version">
+        <button type="button" class="font-toggle-option is-active" data-font-state="before" aria-pressed="true">Before</button>
+        <button type="button" class="font-toggle-option" data-font-state="after" aria-pressed="false">After</button>
+      </div>
       <div class="ui-nav-item" id="fontanimate">Animate</div>
     </div>
 
