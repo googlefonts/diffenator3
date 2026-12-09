@@ -210,6 +210,30 @@ body {
     line-height: calc(var(--node-pt-size) * 1.5);
     box-shadow: rgba(0, 0, 0, 0.15) 1.95px 1.95px 2.6px;
   }
+  /* Stack the word in both fonts so the cell is as wide as the wider one;
+     only the active font's rendering is visible. */
+  .word-stack {
+    display: inline-grid;
+  }
+  .word-stack > span {
+    grid-area: 1 / 1;
+    white-space: nowrap;
+  }
+  .word-sizer {
+    visibility: hidden;
+    pointer-events: none;
+    user-select: none;
+  }
+  .word-sizer-before {
+    font-family: "Font Before", "Adobe Notdef";
+  }
+  .word-sizer-after {
+    font-family: "Font After", "Adobe Notdef";
+  }
+  /* Cells are floated; contain them so the next heading starts below. */
+  .wordgrid, .glyphgrid {
+    display: flow-root;
+  }
   .cell-glyph{
     z-index: -100;
     float: left;

@@ -213,8 +213,10 @@ function addAWord(diff, where) {
     }
     where.append(`
 		<div class="cell-word ${activeFontClass()}">
-		<span data-toggle="tooltip" data-html="true" data-title="Before: <pre>${diff.buffer_a}</pre>After: <pre>${diff.buffer_b}</pre><br>difference: ${diff.differing_pixels} pixels">
-		${diff.word}
+		<span class="word-stack" data-toggle="tooltip" data-html="true" data-title="Before: <pre>${diff.buffer_a}</pre>After: <pre>${diff.buffer_b}</pre><br>difference: ${diff.differing_pixels} pixels">
+		<span class="word-shown">${diff.word}</span>
+		<span class="word-sizer word-sizer-before" aria-hidden="true">${diff.word}</span>
+		<span class="word-sizer word-sizer-after" aria-hidden="true">${diff.word}</span>
 		</span>
 		</div>
 	`);
