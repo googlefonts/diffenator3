@@ -84,7 +84,10 @@ function addAGlyph(glyph, where) {
         title = "name: " + glyph.name;
     }
     let cp = "<br>U+" +
-        glyph.string.codePointAt(0).toString(16).padStart(4, "0").toUpperCase();
+        (glyph.string.codePointAt(0) ?? 0)
+            .toString(16)
+            .padStart(4, "0")
+            .toUpperCase();
     let pixeldiff_title = "";
     if ("differing_pixels" in glyph) {
         pixeldiff_title = `${glyph.differing_pixels} pixels`;
@@ -406,6 +409,25 @@ function serializeKernValue(kern, index) {
     }
     return string.trim() + ")";
 }
+let glyphSortMode = "change";
+function compareByUnicode(a, b) {
+    const aCodePoints = Array.from(a.string, (ch) => ch.codePointAt(0) ?? 0);
+    const bCodePoints = Array.from(b.string, (ch) => ch.codePointAt(0) ?? 0);
+    const len = Math.min(aCodePoints.length, bCodePoints.length);
+    for (let i = 0; i < len; i++) {
+        if (aCodePoints[i] !== bCodePoints[i]) {
+            return aCodePoints[i] - bCodePoints[i];
+        }
+    }
+    return aCodePoints.length - bCodePoints.length;
+}
+function compareByChange(a, b) {
+    const diff = (b.differing_pixels ?? 0) - (a.differing_pixels ?? 0);
+    if (diff !== 0) {
+        return diff;
+    }
+    return compareByUnicode(a, b);
+}
 function cmapDiff(cmap_diff) {
     $("#cmapdiff").empty();
     $("#cmapdiff").append(`<h3 class="border-top pt-2 border-dark-subtle">Added and Removed Encoded Glyphs</h3>`);
@@ -413,7 +435,7 @@ function cmapDiff(cmap_diff) {
         if (cmap_diff.new) {
             $("#cmapdiff").append(`<h4>Added Glyphs</h4><p>Be sure to look at the 'after' because the 'before' will likely show tofu</p>`);
             let added = $("<div>");
-            for (let glyph of cmap_diff.new) {
+            for (let glyph of [...cmap_diff.new].sort(compareByUnicode)) {
                 addAGlyph(glyph, added);
             }
             $("#cmapdiff").append(added);
@@ -421,7 +443,7 @@ function cmapDiff(cmap_diff) {
         if (cmap_diff.missing) {
             $("#cmapdiff").append(`<h4>Removed Glyphs</h4>`);
             let missing = $("<div>");
-            for (let glyph of cmap_diff.missing) {
+            for (let glyph of [...cmap_diff.missing].sort(compareByUnicode)) {
                 addAGlyph(glyph, missing);
             }
             $("#cmapdiff").append(missing);
@@ -522,13 +544,50 @@ function renderGlyphs(glyphs, where) {
         where.append(`<p>No changes to glyphs</p>`);
         return;
     }
-    where.append(`<h3 class="border-top pt-2 border-dark-subtle">Modified Glyphs</h3>`);
-    let sorted = [...glyphs].sort((a, b) => new Intl.Collator().compare(a.string, b.string));
+    let header = $(`
+    <div class="glyph-header border-top pt-2 border-dark-subtle">
+      <h3>Modified Glyphs</h3>
+      <div class="glyph-sort-controls">
+        <span class="glyph-sort-label">Sort by:</span>
+        <div class="glyph-sort-toggle" role="group" aria-label="Sort modified glyphs">
+          <button type="button" class="glyph-sort-option" data-sort-mode="change" aria-pressed="false">Amount of change</button>
+          <button type="button" class="glyph-sort-option" data-sort-mode="unicode" aria-pressed="false">Unicode</button>
+        </div>
+      </div>
+    </div>
+  `);
     let place = $('<div class="glyphgrid"/>');
-    for (let glyph of sorted) {
-        addAGlyph(glyph, place);
-    }
+    where.append(header);
     where.append(place);
+    function renderSortedGrid() {
+        let comparator = glyphSortMode === "unicode" ? compareByUnicode : compareByChange;
+        let sorted = [...glyphs].sort(comparator);
+        place.empty();
+        for (let glyph of sorted) {
+            addAGlyph(glyph, place);
+        }
+        header.find(".glyph-sort-option").each(function () {
+            const isActive = $(this).data("sort-mode") === glyphSortMode;
+            $(this)
+                .toggleClass("is-active", isActive)
+                .attr("aria-pressed", String(isActive));
+        });
+        const tooltips = place.find('[data-bs-toggle="tooltip"]');
+        if (typeof tooltips.tooltip === "function") {
+            tooltips.tooltip();
+        }
+    }
+    header
+        .find(".glyph-sort-option")
+        .off("click")
+        .on("click", function () {
+        const mode = $(this).data("sort-mode");
+        if ((mode === "change" || mode === "unicode") && mode !== glyphSortMode) {
+            glyphSortMode = mode;
+            renderSortedGrid();
+        }
+    });
+    renderSortedGrid();
 }
 /**
  * Render word diffs (grouped by script) into `where`. Clears `where` first.

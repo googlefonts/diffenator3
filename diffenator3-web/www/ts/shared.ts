@@ -74,7 +74,10 @@ function addAGlyph(
   }
   let cp =
     "<br>U+" +
-    glyph.string.codePointAt(0)!.toString(16).padStart(4, "0").toUpperCase();
+    (glyph.string.codePointAt(0) ?? 0)
+      .toString(16)
+      .padStart(4, "0")
+      .toUpperCase();
   let pixeldiff_title = "";
   if ("differing_pixels" in glyph) {
     pixeldiff_title = `${glyph.differing_pixels} pixels`;
@@ -447,6 +450,33 @@ function serializeKernValue(
   return string.trim() + ")";
 }
 
+type GlyphSortMode = "change" | "unicode";
+
+let glyphSortMode: GlyphSortMode = "change";
+
+function compareByUnicode(
+  a: GlyphDiff | EncodedGlyph,
+  b: GlyphDiff | EncodedGlyph,
+): number {
+  const aCodePoints = Array.from(a.string, (ch) => ch.codePointAt(0) ?? 0);
+  const bCodePoints = Array.from(b.string, (ch) => ch.codePointAt(0) ?? 0);
+  const len = Math.min(aCodePoints.length, bCodePoints.length);
+  for (let i = 0; i < len; i++) {
+    if (aCodePoints[i] !== bCodePoints[i]) {
+      return aCodePoints[i]! - bCodePoints[i]!;
+    }
+  }
+  return aCodePoints.length - bCodePoints.length;
+}
+
+function compareByChange(a: GlyphDiff, b: GlyphDiff): number {
+  const diff = (b.differing_pixels ?? 0) - (a.differing_pixels ?? 0);
+  if (diff !== 0) {
+    return diff;
+  }
+  return compareByUnicode(a, b);
+}
+
 function cmapDiff(cmap_diff: CmapDiff | undefined) {
   $("#cmapdiff").empty();
   $("#cmapdiff").append(
@@ -458,7 +488,7 @@ function cmapDiff(cmap_diff: CmapDiff | undefined) {
         `<h4>Added Glyphs</h4><p>Be sure to look at the 'after' because the 'before' will likely show tofu</p>`,
       );
       let added = $("<div>");
-      for (let glyph of cmap_diff.new) {
+      for (let glyph of [...cmap_diff.new].sort(compareByUnicode)) {
         addAGlyph(glyph, added);
       }
       $("#cmapdiff").append(added);
@@ -467,7 +497,7 @@ function cmapDiff(cmap_diff: CmapDiff | undefined) {
     if (cmap_diff.missing) {
       $("#cmapdiff").append(`<h4>Removed Glyphs</h4>`);
       let missing = $("<div>");
-      for (let glyph of cmap_diff.missing) {
+      for (let glyph of [...cmap_diff.missing].sort(compareByUnicode)) {
         addAGlyph(glyph, missing);
       }
       $("#cmapdiff").append(missing);
@@ -583,17 +613,55 @@ export function renderGlyphs(
     where.append(`<p>No changes to glyphs</p>`);
     return;
   }
-  where.append(
-    `<h3 class="border-top pt-2 border-dark-subtle">Modified Glyphs</h3>`,
-  );
-  let sorted = [...glyphs].sort((a, b) =>
-    new Intl.Collator().compare(a.string, b.string),
-  );
+
+  let header = $(`
+    <div class="glyph-header border-top pt-2 border-dark-subtle">
+      <h3>Modified Glyphs</h3>
+      <div class="glyph-sort-controls">
+        <span class="glyph-sort-label">Sort by:</span>
+        <div class="glyph-sort-toggle" role="group" aria-label="Sort modified glyphs">
+          <button type="button" class="glyph-sort-option" data-sort-mode="change" aria-pressed="false">Amount of change</button>
+          <button type="button" class="glyph-sort-option" data-sort-mode="unicode" aria-pressed="false">Unicode</button>
+        </div>
+      </div>
+    </div>
+  `);
   let place = $('<div class="glyphgrid"/>');
-  for (let glyph of sorted) {
-    addAGlyph(glyph, place);
-  }
+  where.append(header);
   where.append(place);
+
+  function renderSortedGrid() {
+    let comparator =
+      glyphSortMode === "unicode" ? compareByUnicode : compareByChange;
+    let sorted = [...glyphs!].sort(comparator);
+    place.empty();
+    for (let glyph of sorted) {
+      addAGlyph(glyph, place);
+    }
+    header.find(".glyph-sort-option").each(function () {
+      const isActive = $(this).data("sort-mode") === glyphSortMode;
+      $(this)
+        .toggleClass("is-active", isActive)
+        .attr("aria-pressed", String(isActive));
+    });
+    const tooltips = place.find('[data-bs-toggle="tooltip"]');
+    if (typeof (tooltips as unknown as { tooltip?: () => void }).tooltip === "function") {
+      (tooltips as unknown as { tooltip: () => void }).tooltip();
+    }
+  }
+
+  header
+    .find(".glyph-sort-option")
+    .off("click")
+    .on("click", function () {
+      const mode = $(this).data("sort-mode");
+      if ((mode === "change" || mode === "unicode") && mode !== glyphSortMode) {
+        glyphSortMode = mode;
+        renderSortedGrid();
+      }
+    });
+
+  renderSortedGrid();
 }
 
 /**

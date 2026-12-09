@@ -100,6 +100,66 @@ h4 {
     outline-offset: -2px;
 }
 
+.glyph-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.glyph-header h3 {
+    margin-bottom: 0;
+}
+
+.glyph-sort-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.glyph-sort-label {
+    font-size: 10pt;
+    color: #555;
+}
+
+.glyph-sort-toggle {
+    display: inline-flex;
+    border: 1px solid #111;
+    border-radius: 4px;
+    overflow: hidden;
+    user-select: none;
+}
+
+.glyph-sort-option {
+    border: 0;
+    background-color: #fff;
+    color: #333;
+    font-size: 10pt;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    padding: 4px 10px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.glyph-sort-option:hover:not(.is-active) {
+    background-color: #eef1f4;
+}
+
+.glyph-sort-option.is-active {
+    background-color: #111;
+    color: #fff;
+    font-weight: 600;
+}
+
+.glyph-sort-option:focus-visible {
+    outline: 2px solid #0d6efd;
+    outline-offset: -2px;
+}
+
 .ui-nav-item {
     display: block;
     cursor: pointer;
