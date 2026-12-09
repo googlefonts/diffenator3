@@ -173,6 +173,27 @@ function diffFeatures(report) {
         $("#difffeatures table").append(row);
     }
 }
+function formatPercentage(score) {
+    if (!Number.isFinite(score)) {
+        return "0";
+    }
+    return String(Number(score.toFixed(2)));
+}
+function languageStatusClass(level) {
+    if (level === "Complete") {
+        return "lang-complete";
+    }
+    if (level === "Incomplete") {
+        return "lang-incomplete";
+    }
+    return "lang-unsupported";
+}
+function renderLanguageCell(level, score) {
+    return $("<td/>")
+        .addClass(languageStatusClass(level))
+        .attr("title", level)
+        .text(`${formatPercentage(score)}%`);
+}
 function diffLanguages(report) {
     $("#difflanguages").empty();
     $("#difflanguages").append(`<h3 class="border-top pt-2 border-dark-subtle">Modified Languages</h3>`);
@@ -184,9 +205,9 @@ function diffLanguages(report) {
     $("#difflanguages").append(`<table class="table table-striped" id="difflanguages"><tr><th>Language</th><th>Before</th><th>After</th></tr></table>`);
     for (let [name, diff] of notSame) {
         let row = $("<tr>");
-        row.append(`<td>${name}</td>`);
-        row.append(`<td>${diff.level_a} (${diff.score_a}%)</td>`);
-        row.append(`<td>${diff.level_b} (${diff.score_b}%)</td>`);
+        row.append($("<td/>").text(name));
+        row.append(renderLanguageCell(diff.level_a, diff.score_a));
+        row.append(renderLanguageCell(diff.level_b, diff.score_b));
         $("#difflanguages table").append(row);
     }
 }
