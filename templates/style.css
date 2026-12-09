@@ -150,6 +150,30 @@ body {
     cursor: text !important;
 }
 
+td.lang-complete {
+    background-color: #d4edda !important;
+    box-shadow: none !important;
+    --bs-table-bg: #d4edda;
+    --bs-table-striped-bg: #d4edda;
+    color: #155724;
+}
+
+td.lang-incomplete {
+    background-color: #fff3cd !important;
+    box-shadow: none !important;
+    --bs-table-bg: #fff3cd;
+    --bs-table-striped-bg: #fff3cd;
+    color: #856404;
+}
+
+td.lang-unsupported {
+    background-color: #f8d7da !important;
+    box-shadow: none !important;
+    --bs-table-bg: #f8d7da;
+    --bs-table-striped-bg: #f8d7da;
+    color: #721c24;
+}
+
 .leaf {
     font-weight: bold;
 }
