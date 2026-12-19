@@ -28,12 +28,6 @@ shaperglot = { version = "1.1.2" }
 fontdrasil = "0.4.0"
 rustc-hash = "2.1.3"
 
-
-[profile.dev]
-# Rustybuzz debug-asserts that the provided script is the same as
-# the text's script, *even if* you're using guess_segment_properties.
-debug-assertions = false
-
 [profile.release]
 opt-level = "z"
 lto = true
