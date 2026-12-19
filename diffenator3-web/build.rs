@@ -16,14 +16,17 @@ fn main() {
     std::fs::write("www/ts/api.d.ts", ts_module).unwrap();
 
     // Rebuild the Typescript
-    std::process::Command::new("npm")
+    let npm = if cfg!(windows) { "npm.cmd" } else { "npm" };
+    let install_status = std::process::Command::new(npm)
         .args(["install"])
         .current_dir("www")
         .status()
         .unwrap();
-    std::process::Command::new("npm")
+    assert!(install_status.success(), "npm install failed");
+    let build_status = std::process::Command::new(npm)
         .args(["run", "build"])
         .current_dir("www")
         .status()
         .unwrap();
+    assert!(build_status.success(), "npm run build failed");
 }

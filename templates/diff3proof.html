@@ -94,6 +94,7 @@
             {% for language_text in texts %}
               <p dir="auto"><span class="language text-secondary">{{language_text[0]}}</span>{{language_text[1]}}</p>
             {% endfor %}
+          </div>
           {% endfor %}
           {% endif %}
           {% if report.cover_sample %}
@@ -166,7 +167,7 @@
       let axis = $(`<div class="axis">
 				${tag}
 				<input type="range" min="${axis_min}" max="${axis_max}" value="${axis_def}" class="slider" id="axis-${tag}">
-			`);
+			</div>`);
       $("#axes").append(axis);
       axis.on("input", setVariations);
     }

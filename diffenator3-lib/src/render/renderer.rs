@@ -154,8 +154,8 @@ impl AnyRenderer for Renderer<'_> {
             .downcast_ref::<Vec<Command>>()
             .expect("final_rendering: expected Vec<Command> from string_to_stage1_rendering");
         let (min_x, min_y, max_x, max_y) = terrible_bounding_box(pen_buffer);
-        let x_origin = min_x.min(0.0);
-        let y_origin = min_y.min(0.0);
+        let x_origin = min_x.min(0.0).floor();
+        let y_origin = min_y.min(0.0).floor();
         let x_size = (max_x - x_origin).ceil() as usize;
         let y_size = (max_y - y_origin).ceil() as usize;
 
@@ -163,8 +163,8 @@ impl AnyRenderer for Renderer<'_> {
 
         let mut cursor = ab_glyph::Point { x: 0.0, y: 0.0 };
         let v2p = |v: &zeno::Vector| ab_glyph::Point {
-            x: v.x - x_origin.ceil(),
-            y: v.y - y_origin.ceil(),
+            x: v.x - x_origin,
+            y: v.y - y_origin,
         };
         let mut home = v2p(&zeno::Vector::new(0.0, 0.0));
         for command in pen_buffer {

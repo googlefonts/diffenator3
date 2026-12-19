@@ -55,25 +55,28 @@ fn serialize_hmtx_table<'a>(font: &impl TableProvider<'a>, names: &NameMap) -> V
         let long_metrics = widths.len();
         for gid in 0..font.maxp().unwrap().num_glyphs() {
             let name = names.get(gid);
-            if gid < (long_metrics as u16) {
-                if let Some((width, lsb)) = widths
+            let metric = if gid < (long_metrics as u16) {
+                widths
                     .get(gid as usize)
                     .map(|lm| (lm.advance(), lm.side_bearing()))
-                {
-                    map.insert(
-                        name,
-                        Value::Object(
-                            vec![
-                                ("width".to_string(), Value::Number(width.into())),
-                                ("lsb".to_string(), Value::Number(lsb.into())),
-                            ]
-                            .into_iter()
-                            .collect(),
-                        ),
-                    );
-                }
             } else {
-                // XXX
+                widths
+                    .last()
+                    .zip(hmtx.left_side_bearings().get((gid as usize) - long_metrics))
+                    .map(|(lm, lsb)| (lm.advance(), lsb.get()))
+            };
+            if let Some((width, lsb)) = metric {
+                map.insert(
+                    name,
+                    Value::Object(
+                        vec![
+                            ("width".to_string(), Value::Number(width.into())),
+                            ("lsb".to_string(), Value::Number(lsb.into())),
+                        ]
+                        .into_iter()
+                        .collect(),
+                    ),
+                );
             }
         }
     }

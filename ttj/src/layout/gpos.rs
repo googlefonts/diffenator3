@@ -387,6 +387,11 @@ fn insert_or_merge(m: &mut Map<String, Value>, key: String, new: Map<String, Val
                     Value::Number((vv.as_i64().unwrap() + old).into()),
                 );
             }
+            if old_value.len() == 1 && old_value.contains_key("default") {
+                existing.insert(k, old_value.remove("default").unwrap());
+            } else {
+                existing.insert(k, Value::Object(old_value));
+            }
         }
     } else {
         m.insert(key, new.into());

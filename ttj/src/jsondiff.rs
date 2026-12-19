@@ -53,7 +53,9 @@ pub fn diff(this: &Value, other: &Value, max_changes: usize) -> Value {
                     res.insert(i.to_string(), difference);
                 }
             }
-            if res.len() > max_changes && max_changes > 0 {
+            if res.is_empty() {
+                Value::Null
+            } else if res.len() > max_changes && max_changes > 0 {
                 json!({ "error": format!("There are {} changes, check manually!", res.len()) })
             } else {
                 Value::Object(res)

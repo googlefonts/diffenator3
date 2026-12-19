@@ -63,8 +63,8 @@ crates which build some utilities which are mainly helpful for working on
   serializes to XML. However, there is no deserialization back to TTF at
   present.
 - [`kerndiffer`](kerndiffer/) is a limited version of `diffenator3` just for
-  checking kerning differences. You can achieve much the same functionality
-  with `diffenator3 --no-tables --no-words --no-glyphs`.
+  checking kerning differences. You can achieve similar table-level comparison
+  with `diffenator3 --no-words --no-glyphs --no-languages`.
 - [`rendertest`](rendertest/) is used to test the rendering and bitmap comparison
   functionality of `diffenator3`. It generates bitmap images of words in both
   fonts and then overlays them.

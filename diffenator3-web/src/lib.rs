@@ -285,7 +285,7 @@ pub fn diff_all(font_a: &[u8], font_b: &[u8], custom_words: Vec<String>, f: &js_
         )
         .into(),
     );
-    let saturated = words.values().map(|v| v.len()).sum::<usize>() >= limit;
+    let saturated = limit > 0 && words.values().map(|v| v.len()).sum::<usize>() >= limit;
     let mut words_by_loc: HashMap<String, BTreeMap<String, Vec<Difference>>> = HashMap::new();
     for (wordlist_name, diffs) in words {
         for diff in diffs {
@@ -336,8 +336,8 @@ pub fn use_auto_by_default(font_a: &[u8], font_b: &[u8], f: &js_sys::Function) {
     // difference. This is a function of font axes x number of glyphs.
     // Picking a number out of the air, if that is more than 10,000 for either font,
     // we won't use auto, and instead will require the user to pick a location.
-    let complexity_a = f_a.glyph_count() as usize * f_a.axis_info().len().min(1);
-    let complexity_b = f_b.glyph_count() as usize * f_b.axis_info().len().min(1);
+    let complexity_a = f_a.glyph_count() as usize * f_a.axis_info().len().max(1);
+    let complexity_b = f_b.glyph_count() as usize * f_b.axis_info().len().max(1);
     if complexity_a > 10_000 || complexity_b > 10_000 {
         f.call1(&JsValue::NULL, &JsValue::from_bool(false)).unwrap();
     } else {

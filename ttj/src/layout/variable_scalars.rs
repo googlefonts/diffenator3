@@ -41,7 +41,7 @@ impl SerializeValueRecordLike for read_fonts::tables::gpos::ValueRecord {
         }
 
         if let Some(y) = self.y_advance() {
-            if let Some(Ok(VariationIndex(device))) = self.x_advance_device(offset_data) {
+            if let Some(Ok(VariationIndex(device))) = self.y_advance_device(offset_data) {
                 vr.insert(
                     "y".to_string(),
                     hashmap_to_value(serialize_all_deltas(device, context, y.into())?),

@@ -330,7 +330,6 @@ impl<'a> RenderComparison<'a> {
             .collect();
 
         let mut diffs = differences;
-        diffs.retain(|diff| diff.differing_pixels > threshold);
         diffs.sort_by_key(|x| -(x.differing_pixels as i32));
         Ok(diffs)
     }
@@ -649,8 +648,8 @@ mod tests {
         // purely about which words are reported (and where).
         let signature = compute_signature(&font_a, &font_b);
         let render_comparison =
-            RenderComparison::new(&font_a, &font_b, Some(&signature), None, None);
-        let diffs = &render_comparison.test_words(&[wl], Some(1000))["Latin"];
+            RenderComparison::new(&font_a, &font_b, Some(&signature), None, Some(0));
+        let diffs = &render_comparison.test_words(&[wl], Some(1000))["kern"];
 
         let reported: Vec<&str> = diffs.iter().map(|d| d.word.as_str()).collect();
 

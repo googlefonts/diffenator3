@@ -13,8 +13,10 @@ pub fn show_map_diff(fields: &Map<String, serde_json::Value>, indent: usize, suc
     for (field, diff) in fields.iter() {
         print!("{}", " ".repeat(indent * 2));
         if field == "error" {
-            println!("{}", diff.as_str().unwrap().red());
-            continue;
+            if let Some(msg) = diff.as_str() {
+                println!("{}", msg.red());
+                continue;
+            }
         }
         if let Some(lr) = diff.as_array() {
             let (left, right) = (&lr[0], &lr[1]);
@@ -134,7 +136,7 @@ fn report_location(locationresult: LocationResult) {
             println!("\n## {}", script);
             for difference in script_diff.iter() {
                 println!(
-                    "  - {} ({:.3}%)",
+                    "  - {} ({} pixels)",
                     difference.word.as_str(),
                     difference.differing_pixels
                 );

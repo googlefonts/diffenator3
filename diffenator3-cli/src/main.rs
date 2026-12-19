@@ -101,15 +101,14 @@ fn main() {
 
     let mut location_result_map: HashMap<String, LocationResult> = HashMap::new();
 
-    let render_comparison = RenderComparison::new(
-        &font_a,
-        &font_b,
-        Some(&signature),
-        location.as_ref(),
-        cli.words_threshold,
-    );
-
     if cli.glyphs {
+        let render_comparison = RenderComparison::new(
+            &font_a,
+            &font_b,
+            Some(&signature),
+            location.as_ref(),
+            cli.glyphs_threshold,
+        );
         let glyphs = render_comparison
             .test_glyphs()
             .expect("Error diffing glyphs");
@@ -126,6 +125,13 @@ fn main() {
         }
     }
     if cli.words {
+        let render_comparison = RenderComparison::new(
+            &font_a,
+            &font_b,
+            Some(&signature),
+            location.as_ref(),
+            cli.words_threshold,
+        );
         let words = render_comparison.test_words(&custom_wordlist_inputs, cli.limit);
         // Insert into location map, don't break glyphs!
         for (wordlist_name, word_diffs) in words.into_iter() {

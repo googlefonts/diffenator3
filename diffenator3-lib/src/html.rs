@@ -33,7 +33,7 @@ pub fn gen_html(
 ) -> ! {
     // Make output directory
     if !output_dir.exists() {
-        std::fs::create_dir(output_dir).expect("Couldn't create output directory");
+        std::fs::create_dir_all(output_dir).expect("Couldn't create output directory");
     }
 
     // Copy old font to output/old-<existing name>

@@ -41,7 +41,7 @@ pub(crate) fn get_wordlist(script: &str) -> Option<&WordList> {
         "Tamil" => &static_lang_word_lists::DIFFENATOR_TAMIL,
         "Telugu" => &static_lang_word_lists::DIFFENATOR_TELUGU,
         "Thai" => &static_lang_word_lists::DIFFENATOR_THAI,
-        "Thanaa" => &static_lang_word_lists::DIFFENATOR_THANAA,
+        "Thaana" => &static_lang_word_lists::DIFFENATOR_THANAA,
         "Tibetan" => &static_lang_word_lists::DIFFENATOR_TIBETAN,
         "Tifinagh" => &static_lang_word_lists::DIFFENATOR_TIFINAGH,
         "Vai" => &static_lang_word_lists::DIFFENATOR_VAI,

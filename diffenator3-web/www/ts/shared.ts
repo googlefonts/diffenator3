@@ -72,9 +72,10 @@ function addAGlyph(
   if (glyph.name) {
     title = "name: " + glyph.name;
   }
-  let cp =
-    "<br>U+" +
-    glyph.string.codePointAt(0)!.toString(16).padStart(4, "0").toUpperCase();
+  let cp = glyph.string
+    ? "<br>U+" +
+      glyph.string.codePointAt(0)!.toString(16).padStart(4, "0").toUpperCase()
+    : "";
   let pixeldiff_title = "";
   if ("differing_pixels" in glyph) {
     pixeldiff_title = `${glyph.differing_pixels} pixels`;
@@ -87,9 +88,10 @@ function addAGlyph(
   }
   where.append(`
         <div class="cell-glyph ${activeFontClass()}">
-        <div data-bs-toggle="tooltip" data-bs-html="true" title="${pixeldiff_title}"> ${glyph.string}
-        <div class="codepoint" data-bs-toggle="tooltip" data-bs-html="true" title="${title}">
+        <div data-toggle="tooltip" data-html="true" data-bs-toggle="tooltip" data-bs-html="true" title="${pixeldiff_title}"> ${glyph.string}
+        <div class="codepoint" data-toggle="tooltip" data-html="true" data-bs-toggle="tooltip" data-bs-html="true" title="${title}">
         ${cp}
+        </div>
         </div>
         </div>
     `);
@@ -101,7 +103,7 @@ function addAWord(diff: Difference, where: JQuery<HTMLElement>) {
   }
   where.append(`
 		<div class="cell-word ${activeFontClass()}">
-		<span class="word-stack" data-toggle="tooltip" data-html="true" data-title="Before: <pre>${diff.buffer_a}</pre>After: <pre>${diff.buffer_b}</pre><br>difference: ${diff.differing_pixels} pixels">
+		<span class="word-stack" data-toggle="tooltip" data-html="true" data-bs-toggle="tooltip" data-bs-html="true" title="Before: <pre>${diff.buffer_a}</pre>After: <pre>${diff.buffer_b}</pre><br>difference: ${diff.differing_pixels} pixels">
 		<span class="word-shown">${diff.word}</span>
 		<span class="word-sizer word-sizer-before" aria-hidden="true">${diff.word}</span>
 		<span class="word-sizer word-sizer-after" aria-hidden="true">${diff.word}</span>
@@ -134,8 +136,12 @@ function diffFeatures(report: Report) {
     arr.every((v) => v === null || v === undefined);
   let changes: Record<string, string> = {};
   for (var table of ["GPOS", "GSUB"]) {
-    let layout_table = tables[table]! as ObjectDiff;
-    if (table in tables && "feature_list" in layout_table) {
+    let layout_table = tables[table] as ObjectDiff | null | undefined;
+    if (
+      layout_table &&
+      typeof layout_table === "object" &&
+      "feature_list" in layout_table
+    ) {
       let features = layout_table.feature_list as ObjectDiff;
       for (var [feature_name, lookups] of Object.entries(features)) {
         if (isSimpleDiff(lookups)) {
@@ -168,7 +174,7 @@ function diffFeatures(report: Report) {
     return;
   }
   $("#difffeatures").append(
-    `<table class="table table-striped" id="difffeatures"><tr><th>Feature</th><th>Status</th></table>`,
+    `<table class="table table-striped"><tr><th>Feature</th><th>Status</th></tr></table>`,
   );
   for (let [feature, status] of Object.entries(changes)) {
     let row = $("<tr>");
@@ -192,7 +198,7 @@ function diffLanguages(report: Record<string, LanguageDiff>) {
     return;
   }
   $("#difflanguages").append(
-    `<table class="table table-striped" id="difflanguages"><tr><th>Language</th><th>Before</th><th>After</th></tr></table>`,
+    `<table class="table table-striped"><tr><th>Language</th><th>Before</th><th>After</th></tr></table>`,
   );
   for (let [name, diff] of notSame) {
     let row = $("<tr>");
@@ -300,8 +306,8 @@ function diffSignificantTables(report: Report) {
     ["head", "font_revision"],
     ["head", "flags"],
     ["head", "mac_style"],
-    ["os/2", "fs_type"],
-    ["os/2", "fs_selection"],
+    ["OS/2", "fs_type"],
+    ["OS/2", "fs_selection"],
   ];
   let otherChanges = [];
   for (let [table_name, field_name] of lookIn) {
@@ -348,9 +354,7 @@ function diffSignificantTables(report: Report) {
     `<h3 class="border-top pt-2 border-dark-subtle">Significant Table Changes</h3>`,
   );
   if (result.children().length == 0) {
-    $("#diffsignificanttables").append(
-      `<tr><th>No significant table changes</th></tr>`,
-    );
+    $("#diffsignificanttables").append(`<p>No significant table changes</p>`);
   } else {
     $("#diffsignificanttables").append(table);
   }
@@ -366,7 +370,7 @@ function diffKerns(report: { kerns?: Record<string, Diff> }) {
     `<h3 class="border-top pt-2 border-dark-subtle">Modified Kerns</h3>`,
   );
   $("#diffkerns").append(
-    `<table class="table table-striped" id="diffkerns"><tr><th>Pair</th><th>Before</th><th>After</th></tr></table>`,
+    `<table class="table table-striped"><tr><th>Pair</th><th>Before</th><th>After</th></tr></table>`,
   );
   for (let [pair, value] of Object.entries(report["kerns"])) {
     if (pair == "error") {

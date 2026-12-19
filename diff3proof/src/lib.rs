@@ -297,13 +297,12 @@ fn cover_sample_texts(codepoints: &HashSet<u32>) -> String {
             break;
         }
         prev_count = uncovered_codepoints.len();
-        let best_word = words
-            .iter()
-            .max_by_key(|word| {
-                let word_chars = word.chars().map(|c| c as u32).collect::<HashSet<u32>>();
-                word_chars.intersection(&uncovered_codepoints).count()
-            })
-            .unwrap();
+        let Some(best_word) = words.iter().max_by_key(|word| {
+            let word_chars = word.chars().map(|c| c as u32).collect::<HashSet<u32>>();
+            word_chars.intersection(&uncovered_codepoints).count()
+        }) else {
+            break;
+        };
         for char in best_word.chars() {
             uncovered_codepoints.remove(&(char as u32));
         }

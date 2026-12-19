@@ -135,6 +135,7 @@ impl DifferenceSignature {
             || !self.mark_position_changes.is_empty()
             || !self.cursive_position_changes.is_empty()
             || self.positioning_unmodelled
+            || self.mapping_failed
     }
 
     /// Whether the fonts appear identical at the outline/advance level for

@@ -24,7 +24,7 @@ impl NameMap {
         let num_glyphs = font.maxp().map(|x| x.num_glyphs()).unwrap_or(0);
         let reverse_cmapping = reverse_cmap(font);
         let post = font.post().ok();
-        let name_map = (1..num_glyphs)
+        let name_map = (0..num_glyphs)
             .map(move |gid| {
                 let gid = GlyphId16::new(gid);
                 // first check post, then do fallback
@@ -97,7 +97,7 @@ fn reverse_cmap(font: &FontRef) -> Option<HashMap<GlyphId16, u32>> {
     // <https://github.com/fonttools/fonttools/blob/6fa1a76e061c2e84243d8cac/Lib/fontTools/ttLib/tables/_c_m_a_p.py#L334>
     fn is_unicode(record: &&EncodingRecord) -> bool {
         record.platform_id() == PlatformId::Unicode
-            || record.platform_id() == PlatformId::Unicode
+            || record.platform_id() == PlatformId::Windows
                 && [0, 1, 10].contains(&record.encoding_id())
     }
 
